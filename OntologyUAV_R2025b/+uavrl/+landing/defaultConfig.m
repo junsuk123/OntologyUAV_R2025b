@@ -1,6 +1,6 @@
 function L = defaultConfig(cfg)
-% Parameters of the moving-platform landing task and of the ontology-structured
-% modular policy network. Returned as cfg.landing by uavrl.defaultConfig; cfg
+% Parameters of the moving-platform landing task and of the policy network
+% made of local MLPs placed on the landing ontology. Returned as cfg.landing by uavrl.defaultConfig; cfg
 % supplies the simulator settings the landing task builds on.
 %
 % All frames follow ROS REP-103: world "map" is ENU, body "base_link" is FLU,
@@ -93,19 +93,22 @@ L.obs.imageScale = 0.5;                   % normalised image coordinate (1 = ima
 L.obs.imageRateScale = 1.0;               % 1/s
 
 % ---- Policy networks -------------------------------------------------------
-% actor "ontology":     node and edge MLPs wired by the landing ontology,
-%                       fixed action composition.
+% actor "ontology":     node and relation MLPs wired by the landing ontology;
+%                       the control nodes output the action mean. No other
+%                       operation (no gate, no fixed action rule, no head).
 %       "semantic_mlp": one MLP on the same 44 graph inputs.
 %       "mlp":          one MLP on the 26-D observation.
 L.policy.actor = "ontology";
 L.policy.sharePlanes = true;              % X- and Y-plane modules share parameters
-L.policy.featureDim = 4;                  % output width of every node and edge MLP
+L.policy.featureDim = 4;                  % output width of the node and relation MLPs
+                                          % (a control node outputs 1: its action mean)
 L.policy.primitiveHidden = 8;             % hidden width of observation-node MLPs
-L.policy.situationHidden = 16;            % ... of situation and decision nodes
-L.policy.edgeHidden = 8;
-L.policy.headHidden = 8;
-L.policy.mlpHidden = [55 55];             % "mlp" actor, about the same size
-L.policy.semanticHidden = [48 48];        % "semantic_mlp" actor, about the same size
+L.policy.situationHidden = 16;            % ... of situation and control nodes
+L.policy.edgeHidden = 8;                  % ... of relation MLPs
+% The plain MLP actors are not smaller than the ontology actor (4,329
+% parameters): "mlp" has 4,736 and "semantic_mlp" 4,662.
+L.policy.mlpHidden = [55 55];
+L.policy.semanticHidden = [48 48];
 L.policy.criticHidden = [64 64];          % critic: MLP on the 26-D observation
 L.policy.initLogStd = log(0.5);           % state-independent, latent (pre-tanh) space
 L.policy.minLogStd = log(0.05);

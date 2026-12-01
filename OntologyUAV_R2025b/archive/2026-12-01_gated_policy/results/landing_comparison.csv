@@ -1,0 +1,7 @@
+Condition,Proposed_pct,Baseline_pct,Proposed_CI95,Baseline_CI95,OnlyProposedLands,OnlyBaselineLands,McNemar_p,Proposed_TimeToLand_s,Baseline_TimeToLand_s,Proposed_TouchOffset_m,Baseline_TouchOffset_m,Proposed_Failures,Baseline_Failures
+nominal,100,100,96-100,96-100,0,0,1,5.15,5.552,0.0892226562196114,0.141573375631322,"none","none"
+fast_platform,93,67,86-97,57-75,27,1,2.16066837310791e-07,5.22575757575758,5.72727272727273,0.162008821074177,0.283501053797541,"unsafe_contact 5, ground_contact 2","unsafe_contact 26, ground_contact 7"
+long_outage,90,38,83-94,29-48,53,1,6.10622663543832e-15,5.27297297297297,4.97567567567567,0.0933907813346073,0.238975600650855,"unsafe_contact 5, ground_contact 5","unsafe_contact 45, ground_contact 17"
+noisy_vision,98,99,93-99,95-100,0,1,1,5.18877551020408,5.81632653061224,0.0916089521735947,0.15854198679573,"unsafe_contact 1, ground_contact 1","lost 1"
+strong_wind,99,95,95-100,89-98,5,1,0.21875,5.16489361702128,5.79361702127659,0.103796949404567,0.232139443606029,"unsafe_contact 1","unsafe_contact 4, ground_contact 1"
+combined,23,2,16-32,1-7,22,1,5.7220458984375e-06,5.1,5.5,0.0941547710599378,0.325443816973242,"unsafe_contact 7, ground_contact 63, lost 3, time_limit 4","unsafe_contact 7, ground_contact 89, lost 2"

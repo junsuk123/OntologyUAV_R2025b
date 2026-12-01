@@ -1,6 +1,6 @@
 function A = actorInit(cfg,O)
 % Parameters of the actor, as plain numeric arrays (see actorForward).
-%   "ontology"      A.node.<key>, A.edge.<key>, A.head.<key>: one MLP each
+%   "ontology"      A.node.<key>, A.edge.<key>: one MLP each
 %                   (W1,b1,W2,b2: linear - tanh - linear)
 %   "semantic_mlp"  A.mlp on the 44 graph inputs
 %   "mlp"           A.mlp on the 26-D observation
@@ -10,32 +10,26 @@ P=cfg.landing.policy;
 d=O.featureDim;
 switch O.actor
     case "ontology"
-        A.node=struct(); A.edge=struct(); A.head=struct();
+        A.node=struct(); A.edge=struct();
         for i=1:numel(O.node)
             nd=O.node(i);
+            % A control node outputs an action mean. Its output layer starts
+            % small, so the first policy mean is close to zero (a hover),
+            % like the last layer of the plain MLP actors.
+            gain=1; if any(O.actionNodes==i), gain=0.1; end
             if ~isfield(A.node,nd.key)
-                A.node.(nd.key)=mlpInit(nd.inputDim,nd.hidden,d,1);
+                A.node.(nd.key)=mlpInit(nd.inputDim,nd.hidden,nd.outputDim,gain);
             else
-                assert(size(A.node.(nd.key).W1,2)==nd.inputDim, ...
-                    "Nodes sharing the parameter set %s have different inputs.",nd.key);
+                assert(isequal(size(A.node.(nd.key).W1,2),nd.inputDim) && ...
+                    isequal(size(A.node.(nd.key).W2,1),nd.outputDim), ...
+                    "Nodes sharing the parameter set %s have different sizes.",nd.key);
             end
         end
         for j=1:numel(O.edge)
             if ~isfield(A.edge,O.edge(j).key)
-                A.edge.(O.edge(j).key)=mlpInit(d,P.edgeHidden,d,1);
+                A.edge.(O.edge(j).key)=mlpInit(O.node(O.edge(j).src).outputDim,P.edgeHidden,d,1);
             end
         end
-        % Action components start near zero, so the first policy mean is a
-        % hover: the two horizontal components of a plane cancel, and the hold
-        % bias cancels gate*descend = sigmoid(0)*softplus(0).
-        keys=unique(string(struct2cell(O.headKey)))';
-        for k=keys
-            A.head.(k)=mlpInit(d,P.headHidden,1,0.1);
-        end
-        A.head.hold=mlpInit(d,P.headHidden,1,0.1);
-        A.head.hold.b2=0.5*log(2);
-        A.head.descend=mlpInit(d,P.headHidden,1,0.1);
-        A.head.gate=mlpInit(d,P.headHidden,1,0.1);
     case "semantic_mlp"
         A.mlp=deepInit([O.graphInputDim,P.semanticHidden,3]);
     case "mlp"

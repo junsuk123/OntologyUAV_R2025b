@@ -11,7 +11,9 @@ fprintf("=== Nodes: %d concepts, one MLP each ===\n",numel(O.node));
 node = struct2table(O.node);
 node.ownInputs = cellfun(@numel,node.inputRows);
 node.incomingRelations = cellfun(@numel,node.inEdges);
-disp(node(:,["symbol","name","layer","ownInputs","incomingRelations","inputDim","hidden","key"]));
+disp(node(:,["symbol","name","layer","ownInputs","incomingRelations","inputDim","hidden","outputDim","key"]));
+fprintf("Control nodes (their output is the action mean): %s\n\n", ...
+    strjoin([O.node(O.actionNodes).symbol],", "));
 
 fprintf("=== Relations: %d, one MLP each ===\n",numel(O.edge));
 relation = string({O.edge.relation})';
@@ -23,9 +25,9 @@ end
 
 rng(0);
 A = uavrl.landing.actorInit(cfg,O);
-fprintf("\nActor parameters: %d (node MLPs %d, edge MLPs %d, heads %d, log sigma 3); " + ...
-    "parameter sets: %d node, %d edge.\n",uavrl.landing.countParameters(A), ...
+fprintf("\nActor parameters: %d (node MLPs %d, relation MLPs %d, log sigma 3); " + ...
+    "parameter sets: %d node, %d relation.\n",uavrl.landing.countParameters(A), ...
     uavrl.landing.countParameters(A.node),uavrl.landing.countParameters(A.edge), ...
-    uavrl.landing.countParameters(A.head),numel(fieldnames(A.node)),numel(fieldnames(A.edge)));
+    numel(fieldnames(A.node)),numel(fieldnames(A.edge)));
 
 uavrl.landing.plotOntology(O);

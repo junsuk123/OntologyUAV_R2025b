@@ -58,23 +58,16 @@ end
 ylabel("Platform velocity (m/s)"); xlabel("Time (s)");
 legend("v_{px} true","v_{ux}-v_{rx}","v_{py} true","v_{uy}-v_{ry}","Location","eastoutside");
 
-% ---- 3. Action and the action modules ---------------------------------------
+% ---- 3. Action ---------------------------------------------------------------
 figure("Name","Landing: action","Color","w");
-hasModules=any(isfinite(log.components),"all");
-tiledlayout(2+2*hasModules,1,"TileSpacing","compact");
+tiledlayout(3,1,"TileSpacing","compact");
 nexttile; plot(log.t,log.action,"LineWidth",1.3); grid on;
 ylabel("Command (m/s^2)"); legend("a_x","a_y","a_z","Location","eastoutside");
 title("Commanded net acceleration a = a_{max} tanh(z)");
-if hasModules
-    nexttile; plot(log.t,log.components(:,1:4),"LineWidth",1.2); grid on;
-    ylabel("Horizontal modules");
-    legend("q_{x+}","q_{x-}","q_{y+}","q_{y-}","Location","eastoutside");
-    title("\mu_x = q_{x+} - q_{x-},  \mu_y = q_{y+} - q_{y-}");
-    nexttile; plot(log.t,log.components(:,[5 7 6]),"LineWidth",1.2); grid on;
-    ylabel("Vertical modules");
-    legend("hold","q_{descend}","gate E","Location","eastoutside");
-    title("\mu_z = hold - E q_{descend}");
-end
+nexttile; plot(log.t,log.mu,"LineWidth",1.3); grid on;
+ylabel("Latent action mean");
+legend("\mu_x","\mu_y","\mu_z","Location","eastoutside");
+title("Policy mean before tanh (ontology actor: outputs of the control nodes L_x, L_y, D)");
 nexttile; plot(log.t,cumsum(log.reward),"LineWidth",1.3); grid on;
 ylabel("Cumulative reward"); xlabel("Time (s)");
 

@@ -117,7 +117,7 @@ O = uavrl.landing.ontology(cfg);
 assert(numel(O.node) == 19 && numel(O.edge) == 42);
 relation = string({O.edge.relation});
 expected = struct("qualifiesEstimate",6,"informsApproach",4,"affectsVisibility",10, ...
-    "conditionsContact",8,"informsLanding",6,"gatesDescent",5,"informsVertical",3);
+    "conditionsContact",8,"informsLanding",6,"informsDescent",5,"informsVertical",3);
 for r = string(fieldnames(expected))'
     assert(sum(relation==r) == expected.(r),"Relation %s has the wrong number of edges.",r);
 end
@@ -127,7 +127,15 @@ for i = 1:numel(O.node)
     assert(O.node(i).inputDim == dims.(O.node(i).class));
 end
 assert(isequal(sort([O.node.inputRows]),1:44),"Every graph input belongs to exactly one node.");
-fprintf("Ontology: 19 nodes, 42 relations, DAG and MLP input widths: passed.\n");
+% The control nodes end the graph and output one action mean each; every
+% other node outputs a feature vector for the relations that leave it.
+control = O.actionNodes;
+assert(isequal([O.node(control).symbol],["Lx","Ly","D"]));
+assert(all([O.node(control).outputDim] == 1) && ~any(ismember([O.edge.src],control)));
+others = setdiff(1:numel(O.node),control);
+assert(all([O.node(others).outputDim] == L.policy.featureDim) && all(ismember(others,[O.edge.src])), ...
+    "Every node that is not a control node must feed at least one relation.");
+fprintf("Ontology: 19 nodes, 42 relations, DAG, MLP widths, control nodes: passed.\n");
 
 % ---- 5. Policy network ---------------------------------------------------------
 A = uavrl.landing.actorInit(cfg,O);
@@ -135,16 +143,22 @@ policy = struct("type","reference");
 traj = uavrl.landing.runEpisode(cfg,policy,21,true);
 U = traj.U; obs = traj.obs;
 [mu,aux] = uavrl.landing.actorForward(A,U,O);
-q = aux.components;
 assert(isequal(size(mu),[3 size(U,2)]) && all(isfinite(mu),"all"));
-assert(all(q([1 2 3 4 7],:) >= 0,"all") && all(q(6,:) > 0 & q(6,:) < 1));
-assert(max(abs(mu(1,:)-(q(1,:)-q(2,:)))) < 1e-12 && max(abs(mu(2,:)-(q(3,:)-q(4,:)))) < 1e-12 && ...
-    max(abs(mu(3,:)-(q(5,:)-q(6,:).*q(7,:)))) < 1e-12,"The action composition is not the fixed rule.");
+% The actor is the node MLPs and the relation MLPs, nothing else: one
+% parameter set per node and relation key, and the action mean is the output
+% of the control nodes as it is.
+assert(isequal(sort(string(fieldnames(A)))',["edge","logStd","node"]));
+assert(isequal(sort(string(fieldnames(A.node)))',unique(string(O.nodeKey))) && ...
+    isequal(sort(string(fieldnames(A.edge)))',unique(string(O.edgeKey))));
+h = aux.nodeFeatures;
+assert(isequal(mu,[h{O.index.Lx};h{O.index.Ly};h{O.index.D}]), ...
+    "The action mean is not the output of the control nodes.");
 % Information only flows along the relations: the Y-plane position input
 % reaches mu_y and mu_z, never mu_x.
 U2 = U; U2(O.node(O.index.Gy).inputRows,:) = U2(O.node(O.index.Gy).inputRows,:)+0.3;
 mu2 = uavrl.landing.actorForward(A,U2,O);
-assert(max(abs(mu2(1,:)-mu(1,:))) == 0 && max(abs(mu2(2,:)-mu(2,:))) > 0);
+assert(max(abs(mu2(1,:)-mu(1,:))) == 0 && max(abs(mu2(2,:)-mu(2,:))) > 0 && ...
+    max(abs(mu2(3,:)-mu(3,:))) > 0);
 % Shared plane modules: exchanging the X- and Y-plane inputs exchanges mu_x and mu_y.
 swap = 1:44; swap([17 18]) = [18 17]; swap(19:22) = [21 22 19 20]; swap(23:26) = [25 26 23 24];
 swap(27:40) = [34:40 27:33]; swap(41:44) = [43 44 41 42];
@@ -157,7 +171,7 @@ for actor = ["semantic_mlp","mlp"]
     assert(all(isfinite(uavrl.landing.actorForward(A2,in,O2)),"all"));
 end
 assert(isequal(size(uavrl.landing.criticForward(uavrl.landing.criticInit(cfg),obs)),[1 size(obs,2)]));
-fprintf("Policy network: action rules, relation paths, plane sharing: passed.\n");
+fprintf("Policy network: only node and relation MLPs, relation paths, plane sharing: passed.\n");
 
 if exist("dlarray","file") == 2
     toDl = @(x)dlarray(x);
@@ -165,13 +179,13 @@ if exist("dlarray","file") == 2
     [loss,g] = dlfeval(@uavrl.landing.actorLoss,uavrl.landing.mapParameters(toDl,A), ...
         U,mu+0.3*randn(3,n),zeros(1,n),randn(1,n),O,cfg);
     assert(isfinite(extractdata(loss)));
-    for part = ["node","edge","head"]
+    for part = ["node","edge"]
         for key = string(fieldnames(g.(part)))'
             gn = extractdata(sum(g.(part).(key).W1.^2,"all"));
             assert(isfinite(gn) && gn > 0,"No policy gradient reaches %s.%s.",part,key);
         end
     end
-    fprintf("PPO policy loss reaches every node, edge and head MLP: passed.\n");
+    fprintf("PPO policy loss reaches every node and relation MLP: passed.\n");
 else
     fprintf("Deep Learning Toolbox not found: gradient test skipped.\n");
 end

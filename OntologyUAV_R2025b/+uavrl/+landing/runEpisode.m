@@ -15,7 +15,7 @@ if wantLog
     log.t=zeros(N,1); log.p=zeros(N,3); log.v=zeros(N,3); log.euler=zeros(N,3);
     log.padP=zeros(N,3); log.padV=zeros(N,3);
     log.eEst=zeros(N,3); log.vrEst=zeros(N,2); log.vuEst=zeros(N,3);
-    log.action=zeros(N,3); log.mu=zeros(N,3); log.components=nan(N,7);
+    log.action=zeros(N,3); log.mu=zeros(N,3);
     log.status=zeros(N,1); log.age=nan(N,4);
     log.trackValid=false(N,1); log.navValid=false(N,1); log.inView=false(N,1);
     log.reward=zeros(N,1);
@@ -24,7 +24,7 @@ if wantLog
 end
 for k=1:N
     if wantLog
-        [a,z,logp,mu,aux]=uavrl.landing.act(pol,env,cfg,deterministic);
+        [a,z,logp,mu]=uavrl.landing.act(pol,env,cfg,deterministic);
         w=uavrl.worldAtTime(env.world,env.t);
         msg=env.msg;
         log.t(k)=env.t-env.t0;
@@ -34,7 +34,6 @@ for k=1:N
         log.vrEst(k,:)=msg.relative_velocity_xy;
         log.vuEst(k,:)=[msg.uav_velocity.x,msg.uav_velocity.y,msg.uav_velocity.z];
         log.action(k,:)=a'; log.mu(k,:)=mu';
-        if isfield(aux,"components"), log.components(k,:)=aux.components'; end
         log.status(k)=double(msg.measurement_status);
         stamps=[msg.last_image_stamp,msg.last_processed_image_stamp, ...
             msg.last_accepted_image_stamp,msg.navigation_sample_stamp];

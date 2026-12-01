@@ -3,12 +3,17 @@ function O = ontology(cfg)
 % 19 concept nodes and 42 directed semantic relations form a DAG from the
 % observation to the control decisions. Every node is one small MLP, every
 % relation one small MLP; the graph only says which function feeds which.
+% Nothing else is part of the policy: the three control nodes
+% (HorizontalControl_X, HorizontalControl_Y, VerticalControl) output the
+% mean of the action themselves.
 %
 %   O.node(i)   symbol, name, class, plane, layer, inputRows (rows of
 %               graphInputs it reads itself), inEdges (in concatenation
-%               order), inputDim, hidden, key (name of its parameter set)
+%               order), inputDim, hidden, outputDim, key (name of its
+%               parameter set)
 %   O.edge(j)   relation, src, dst, key
 %   O.index     node index by symbol, e.g. O.index.Lx
+%   O.actionNodes  the control nodes, in the order of the action [x y z]
 %
 % With cfg.landing.policy.sharePlanes the X- and Y-plane copies of a node or
 % relation use the same parameter set (same key).
@@ -36,6 +41,8 @@ nodes={ ...
     "Ly", "HorizontalControl_Y",   "L", "y", 3, []; ...
     "E",  "DescentSuitability",    "E", "",  3, []; ...
     "D",  "VerticalControl",       "D", "",  4, []};
+% Control nodes: their MLP output is the action mean of one axis (ENU).
+actionSymbols=["Lx","Ly","D"];
 
 % relation, source, destination. The order of the rows is the order in which
 % a node concatenates its incoming messages.
@@ -58,11 +65,11 @@ planeEdges=@(p)[ ...
     "informsLanding",    "V"+p, "L"+p; ...
     "informsLanding",    "C"+p, "L"+p];
 edges=[planeEdges("x");planeEdges("y"); ...
-    "gatesDescent",    "Cx", "E"; ...
-    "gatesDescent",    "Cy", "E"; ...
-    "gatesDescent",    "Vx", "E"; ...
-    "gatesDescent",    "Vy", "E"; ...
-    "gatesDescent",    "Q",  "E"; ...
+    "informsDescent",  "Cx", "E"; ...
+    "informsDescent",  "Cy", "E"; ...
+    "informsDescent",  "Vx", "E"; ...
+    "informsDescent",  "Vy", "E"; ...
+    "informsDescent",  "Q",  "E"; ...
     "informsVertical", "Z",  "D"; ...
     "informsVertical", "Q",  "D"; ...
     "informsVertical", "E",  "D"];
@@ -86,7 +93,7 @@ for j=1:m
 end
 
 O.node=struct("symbol",cell(1,n),"name",[],"class",[],"plane",[],"layer",[], ...
-    "inputRows",[],"inEdges",[],"inputDim",[],"hidden",[],"key",[]);
+    "inputRows",[],"inEdges",[],"inputDim",[],"hidden",[],"outputDim",[],"key",[]);
 for i=1:n
     O.node(i).symbol=symbols(i);
     O.node(i).name=string(nodes{i,2});
@@ -97,13 +104,19 @@ for i=1:n
     O.node(i).inEdges=find([O.edge.dst]==i);
     O.node(i).inputDim=numel(nodes{i,6})+d*numel(O.node(i).inEdges);
     if nodes{i,5}==1, O.node(i).hidden=P.primitiveHidden; else, O.node(i).hidden=P.situationHidden; end
+    if any(symbols(i)==actionSymbols), O.node(i).outputDim=1; else, O.node(i).outputDim=d; end
     if P.sharePlanes, O.node(i).key=char(classOf(i)); else, O.node(i).key=char(symbols(i)); end
 end
 % The node list is in execution order: every relation points forward.
 assert(all([O.edge.src]<[O.edge.dst]),"The landing ontology is not in topological order.");
 
+O.actionNodes=arrayfun(@(s)O.index.(s),actionSymbols);
+% A control node ends the graph: its output is an action, not a feature.
+assert(~any(ismember([O.edge.src],O.actionNodes)),"A control node must not have outgoing relations.");
+
 O.actor=string(P.actor);
 O.featureDim=d;
+O.edgeHidden=P.edgeHidden;
 O.graphInputDim=44;
 O.observationDim=26;
 O.relationTypes=unique(edges(:,1),"stable")';
@@ -113,12 +126,4 @@ O.nodeRows={O.node.inputRows};
 O.nodeIn={O.node.inEdges};
 O.edgeKey={O.edge.key};
 O.edgeSrc=[O.edge.src];
-% Heads that turn the decision nodes into action components.
-if P.sharePlanes
-    O.headKey=struct("xPositive","positive","xNegative","negative", ...
-        "yPositive","positive","yNegative","negative");
-else
-    O.headKey=struct("xPositive","positive_x","xNegative","negative_x", ...
-        "yPositive","positive_y","yNegative","negative_y");
-end
 end

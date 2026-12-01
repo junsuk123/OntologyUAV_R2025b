@@ -42,6 +42,11 @@ end
 for it=1:H.iterations
     pol=makePolicy(actor,critic,O,cfg,it-1);
     % Whole episodes, in parallel batches, until the iteration has its steps.
+    % Every episode seeds the generator it runs with. Without a pool that is
+    % the generator of this session, which also shuffles the minibatches, so
+    % it is put back afterwards: training gives the same result with and
+    % without a pool.
+    generator=rng;
     trajs={}; collected=0; batch=0;
     while collected<H.stepsPerIteration
         seeds=H.seed*1e7+it*1e4+batch*H.episodesPerBatch+(1:H.episodesPerBatch);
@@ -53,6 +58,7 @@ for it=1:H.iterations
         collected=collected+sum(cellfun(@(t)t.steps,part));
         batch=batch+1;
     end
+    rng(generator);
     nE=numel(trajs);
 
     % ---- Advantages and return targets (GAE), episode by episode ---------
@@ -128,7 +134,9 @@ for it=1:H.iterations
     row.ValidationReturn=nan;
     if mod(it,H.evalEvery)==0 || it==H.iterations
         candidate=makePolicy(actor,critic,O,cfg,it);
+        generator=rng;
         summary=uavrl.landing.evaluate(cfg,candidate,validationSeeds,true,nWorkers);
+        rng(generator);
         row.ValidationSuccess=summary.successRate;
         row.ValidationReturn=summary.meanReturn;
         score=summary.successRate+1e-3*summary.meanReturn;

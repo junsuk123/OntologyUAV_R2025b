@@ -1,7 +1,8 @@
 function plotOntology(O)
 % Draw the landing ontology as the policy network: every node box is a node
-% MLP (input - hidden - output width under its name), every arrow an edge
-% MLP, coloured by relation type; the fixed action composition is on the right.
+% MLP (input - hidden - output width under its name), every arrow a relation
+% MLP, coloured by relation type. The control nodes (thick frame) output the
+% action mean; there is no other operation in the policy.
 figure("Name","Landing ontology and MLP placement","Color","w","Position",[60 60 1500 820]);
 ax=axes("Position",[0.03 0.05 0.94 0.88]); hold(ax,"on"); axis(ax,"off");
 n=numel(O.node);
@@ -32,37 +33,31 @@ for j=1:numel(O.edge)
 end
 for i=1:n
     nd=O.node(i);
+    isControl=any(O.actionNodes==i);
     if nd.layer==1, face=[0.86 0.92 1]; elseif nd.layer==2, face=[0.88 0.97 0.88]; else, face=[1 0.93 0.82]; end
     rectangle(ax,"Position",[x(i)-0.95 y(i)-0.55 1.9 1.1],"Curvature",0.25, ...
-        "FaceColor",face,"EdgeColor",[0.25 0.25 0.25],"LineWidth",1.0);
+        "FaceColor",face,"EdgeColor",[0.25 0.25 0.25],"LineWidth",1.0+1.4*isControl);
     text(ax,x(i),y(i)+0.2,nd.symbol+"  "+strrep(nd.name,"_"," "),"HorizontalAlignment","center", ...
         "FontSize",8,"FontWeight","bold");
-    text(ax,x(i),y(i)-0.25,sprintf("MLP %d-%d-%d",nd.inputDim,nd.hidden,O.featureDim), ...
+    text(ax,x(i),y(i)-0.25,sprintf("MLP %d-%d-%d",nd.inputDim,nd.hidden,nd.outputDim), ...
         "HorizontalAlignment","center","FontSize",8,"Color",[0.2 0.2 0.2]);
 end
-% Fixed action composition.
-xa=3.2*4+0.4;
-rules=["\mu_x = q_{x+} - q_{x-}","\mu_z = hold - E \cdot q_{descend}","\mu_y = q_{y+} - q_{y-}"];
-from=[O.index.Lx,O.index.D,O.index.Ly];
-ya=[y(O.index.Lx),0,y(O.index.Ly)];
+% The output of a control node is the action mean of its axis.
+xa=max(x)+2.3;
+names=["\mu_x","\mu_y","\mu_z"];
 for i=1:3
-    plot(ax,[x(from(i))+0.95 xa-1.25],[y(from(i)) ya(i)],"k-","LineWidth",1.0);
-    rectangle(ax,"Position",[xa-1.25 ya(i)-0.5 2.5 1.0],"FaceColor",[0.95 0.95 0.95], ...
-        "EdgeColor","k","LineStyle","--");
-    text(ax,xa,ya(i),rules(i),"HorizontalAlignment","center","FontSize",9);
+    k=O.actionNodes(i);
+    plot(ax,[x(k)+0.95 xa-0.5],[y(k) y(k)],"k-","LineWidth",1.0);
+    plot(ax,xa-0.5,y(k),"k>","MarkerFaceColor","k","MarkerSize",4);
+    text(ax,xa-0.3,y(k),names(i),"HorizontalAlignment","left","FontSize",11);
 end
-% The gate E of DescentSuitability enters the vertical rule directly.
-plot(ax,[x(O.index.E)+0.5 x(O.index.E)+0.9 xa-1.7 xa-1.25],[-0.55 -0.95 -0.95 -0.4], ...
-    "k:","LineWidth",1.2);
-text(ax,(x(O.index.E)+xa)/2,-1.2,"gate E","HorizontalAlignment","center","FontSize",8);
-text(ax,xa,-1.6,"a = a_{max} tanh(z),  z ~ N(\mu,\sigma^2)","HorizontalAlignment","center","FontSize",9);
-text(ax,xa,9.2,"fixed composition","HorizontalAlignment","center","FontSize",9,"FontAngle","italic");
+text(ax,xa+1.4,-1.6,"z ~ N(\mu,\sigma^2),  a = a_{max} tanh(z)","HorizontalAlignment","right","FontSize",9);
 text(ax,0,9.2,"observation nodes","HorizontalAlignment","center","FontSize",9,"FontAngle","italic");
 text(ax,3.2,9.2,"situation nodes","HorizontalAlignment","center","FontSize",9,"FontAngle","italic");
-text(ax,3.2*2.5,9.2,"decision nodes","HorizontalAlignment","center","FontSize",9,"FontAngle","italic");
-legend(ax,legendHandles,O.relationTypes+" (edge MLP "+O.featureDim+"-8-"+O.featureDim+")", ...
+text(ax,3.2*2.5,9.2,"descent suitability and control nodes","HorizontalAlignment","center","FontSize",9,"FontAngle","italic");
+legend(ax,legendHandles,O.relationTypes+" (relation MLP "+O.featureDim+"-"+O.edgeHidden+"-"+O.featureDim+")", ...
     "Location","southoutside","NumColumns",4,"FontSize",8);
-title(ax,sprintf("Landing ontology as the policy network: %d node MLPs, %d edge MLPs", ...
+title(ax,sprintf("Landing ontology as the policy network: %d node MLPs, %d relation MLPs; the control nodes output the action mean", ...
     n,numel(O.edge)),"FontSize",11);
 xlim(ax,[-1.4 xa+1.6]); ylim(ax,[-9 9.8]);
 end
