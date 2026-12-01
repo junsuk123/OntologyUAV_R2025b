@@ -1,0 +1,3 @@
+Role,Actor,ActorInput,ActorParameters,TrainingSteps,StepsToValidation95,BestValidation_pct,SavedIteration,TrainingTime_s,DecisionTime_ms
+proposed,ontology,44 graph inputs derived from the 26-D observation,4676,530869,141366,100,60,470.3077934,0.198962666666667
+baseline,mlp,26-D observation,4736,531853,271288,100,40,339.7300142,0.0103656666666667

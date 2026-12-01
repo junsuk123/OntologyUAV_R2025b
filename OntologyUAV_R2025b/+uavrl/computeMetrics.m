@@ -1,0 +1,19 @@
+function m=computeMetrics(logData,world,reason)
+m.success=double(strcmp(reason,"landing_success"));
+m.collision=double(strcmp(reason,"collision"));
+m.groundImpact=double(strcmp(reason,"ground_impact"));
+m.inspected=nnz(logData.inspected(end,:));
+m.inspectionPoints=size(world.frontiers,1);
+e=logData.p-logData.pEst;
+m.positionRMSE=sqrt(mean(sum(e.^2,2)));
+m.minClearance=min(logData.minObstacle);
+m.policySwitches=sum(diff(logData.policy)~=0);
+m.finalPadDistance=logData.padDistance(end);
+m.meanCovTrace=mean(logData.covTrace);
+m.meanGNSSQuality=mean(logData.sensorQuality(:,1));
+m.meanCameraQuality=mean(logData.sensorQuality(:,2));
+m.meanLiDARQuality=mean(logData.sensorQuality(:,3));
+m.meanReward=mean(logData.reward);
+m.duration=logData.t(end);
+m.doneReason=string(reason);
+end

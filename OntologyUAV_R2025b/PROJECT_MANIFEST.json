@@ -1,0 +1,31 @@
+{
+  "project": "Ontology-Structured Modular Policy for UAV Landing on a Moving Platform",
+  "matlab_release_target": "R2025b",
+  "base_simulation": "6-DOF quadrotor, multi-rate sensor simulation, EKF, moving landing platform",
+  "pipelines": {
+    "landing": "main: 26-D observation (LandingObservation message), landing ontology of 19 nodes and 42 relations as a DAG, one MLP per node and per relation, fixed action composition, PPO with a separate MLP critic (package +uavrl/+landing, run_all)",
+    "router": "earlier: ontology + R-GAT router that selects one of six skills on the inspect-then-land mission (run_all_router)"
+  },
+  "sensor_models": [
+    "IMU",
+    "GNSS/GPS",
+    "Barometer",
+    "Magnetometer",
+    "Camera feature/VIO surrogate",
+    "LiDAR point cloud/LIO surrogate",
+    "UWB range",
+    "Downward marker camera: geometric/statistical model of ArUco detection and PnP"
+  ],
+  "training": [
+    "Landing policy PPO (custom loop, Deep Learning Toolbox; thread pool for episode collection)",
+    "PPO low-level skills using Reinforcement Learning Toolbox",
+    "R-GAT router PPO using Deep Learning Toolbox custom loop"
+  ],
+  "unreal": "Simulink 3D Animation + UAV Toolbox co-simulation guide",
+  "notes": [
+    "Generic small-quadrotor parameters must be calibrated for a real airframe.",
+    "Camera/VIO and LiDAR/LIO base models are statistical surrogates, not photorealistic sensor rendering.",
+    "Unreal co-simulation requires separate Simulink model integration.",
+    "The landing pipeline mirrors ROS 2 / PX4 message fields and frames (REP-103) but is not connected to ROS, PX4 or Isaac Sim."
+  ]
+}
